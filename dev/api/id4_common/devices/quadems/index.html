@@ -637,17 +637,24 @@
 <h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading">#</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="id4_common.devices.quadems.StatsPluginQuadEM">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">id4_common.devices.quadems.</span></span><span class="sig-name descname"><span class="pre">StatsPluginQuadEM</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#id4_common.devices.quadems.StatsPluginQuadEM" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">id4_common.devices.quadems.</span></span><span class="sig-name descname"><span class="pre">StatsPluginQuadEM</span></span><a class="headerlink" href="#id4_common.devices.quadems.StatsPluginQuadEM" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="../ad_mixins/index.html#id4_common.devices.ad_mixins.StatsPlugin" title="id4_common.devices.ad_mixins.StatsPlugin"><code class="xref py py-obj docutils literal notranslate"><span class="pre">id4_common.devices.ad_mixins.StatsPlugin</span></code></a></p>
-<p>StatsPlugin variant for QuadEM that uses <code class="docutils literal notranslate"><span class="pre">config</span></code> kind by default.</p>
+<p>StatsPlugin variant for one QuadEM current channel.</p>
+<p>Only the mean and sigma are read; the other stats (min/max, centroid,
+…) describe the time series inside one averaging window and are
+omitted. The plugin settings stay in the configuration, so the
+owning Component must include the <code class="docutils literal notranslate"><span class="pre">config</span></code> bit (<code class="docutils literal notranslate"><span class="pre">normal</span> <span class="pre">|</span> <span class="pre">config</span></code>).</p>
 <p>Auto-kind subscriptions from <code class="docutils literal notranslate"><span class="pre">StatsPlugin.start_auto_kind</span></code> are not
-installed here — QuadEM users want the stats plugin to stay at
-<code class="docutils literal notranslate"><span class="pre">config</span></code> regardless of which compute_* signals are enabled.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id4_common.devices.quadems.StatsPluginQuadEM.kind">
-<span class="sig-name descname"><span class="pre">kind</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'config'</span></span><a class="headerlink" href="#id4_common.devices.quadems.StatsPluginQuadEM.kind" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
+installed here, so these kinds do not follow the compute_* settings.</p>
+</dd></dl>
 
+<dl class="py class">
+<dt class="sig sig-object py" id="id4_common.devices.quadems.StatsPluginQuadEMConfig">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">id4_common.devices.quadems.</span></span><span class="sig-name descname"><span class="pre">StatsPluginQuadEMConfig</span></span><a class="headerlink" href="#id4_common.devices.quadems.StatsPluginQuadEMConfig" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#id4_common.devices.quadems.StatsPluginQuadEM" title="id4_common.devices.quadems.StatsPluginQuadEM"><code class="xref py py-obj docutils literal notranslate"><span class="pre">StatsPluginQuadEM</span></code></a></p>
+<p>QuadEM stats plugin that only records its configuration.</p>
+<p>Used for <code class="docutils literal notranslate"><span class="pre">sum_all</span></code>, whose mean and sigma are already read by the
+top-level <code class="docutils literal notranslate"><span class="pre">sumall_mean</span></code>/<code class="docutils literal notranslate"><span class="pre">sumall_sigma</span></code> signals.</p>
 </dd></dl>
 
 <dl class="py class">
@@ -966,10 +973,8 @@ stage_sigs.</p>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-contents">Module Contents</a><ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.devices.quadems.StatsPluginQuadEM"><code class="docutils literal notranslate"><span class="pre">StatsPluginQuadEM</span></code></a><ul class="nav section-nav flex-column">
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.devices.quadems.StatsPluginQuadEM.kind"><code class="docutils literal notranslate"><span class="pre">StatsPluginQuadEM.kind</span></code></a></li>
-</ul>
-</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.devices.quadems.StatsPluginQuadEM"><code class="docutils literal notranslate"><span class="pre">StatsPluginQuadEM</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.devices.quadems.StatsPluginQuadEMConfig"><code class="docutils literal notranslate"><span class="pre">StatsPluginQuadEMConfig</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.devices.quadems.QuadEMPOLAR"><code class="docutils literal notranslate"><span class="pre">QuadEMPOLAR</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.devices.quadems.QuadEMPOLAR.image"><code class="docutils literal notranslate"><span class="pre">QuadEMPOLAR.image</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.devices.quadems.QuadEMPOLAR.current1"><code class="docutils literal notranslate"><span class="pre">QuadEMPOLAR.current1</span></code></a></li>

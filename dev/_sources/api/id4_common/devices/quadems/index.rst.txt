@@ -14,21 +14,31 @@ id4_common.devices.quadems
 Module Contents
 ---------------
 
-.. py:class:: StatsPluginQuadEM(*args, **kwargs)
+.. py:class:: StatsPluginQuadEM
 
    Bases: :py:obj:`id4_common.devices.ad_mixins.StatsPlugin`
 
 
-   StatsPlugin variant for QuadEM that uses ``config`` kind by default.
+   StatsPlugin variant for one QuadEM current channel.
+
+   Only the mean and sigma are read; the other stats (min/max, centroid,
+   ...) describe the time series inside one averaging window and are
+   omitted. The plugin settings stay in the configuration, so the
+   owning Component must include the ``config`` bit (``normal | config``).
 
    Auto-kind subscriptions from ``StatsPlugin.start_auto_kind`` are not
-   installed here — QuadEM users want the stats plugin to stay at
-   ``config`` regardless of which compute_* signals are enabled.
+   installed here, so these kinds do not follow the compute_* settings.
 
 
-   .. py:attribute:: kind
-      :value: 'config'
+.. py:class:: StatsPluginQuadEMConfig
 
+   Bases: :py:obj:`StatsPluginQuadEM`
+
+
+   QuadEM stats plugin that only records its configuration.
+
+   Used for ``sum_all``, whose mean and sigma are already read by the
+   top-level ``sumall_mean``/``sumall_sigma`` signals.
 
 
 .. py:class:: QuadEMPOLAR(*args, **kwargs)
