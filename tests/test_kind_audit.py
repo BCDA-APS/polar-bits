@@ -108,10 +108,8 @@ DEVICES = [
     ("filters_device_avs", "APSFilter", {}, _no_setup, None),
     ("crl_device", "CRLClass", {}, _no_setup, None),
     ("polarimeter", "PolAnalyzer", {}, _no_setup, None),
-    # The QuadEM stats plugins stay config on purpose (see
-    # StatsPluginQuadEM); the top-level *_mean/*_fast signals carry the data.
-    ("quadems", "TetrAMMRO", {}, _quadem_setup, r"_(current\d|sum_all)_"),
-    ("quadems", "SydorEMRO", {}, _quadem_setup, r"_(current\d|sum_all)_"),
+    ("quadems", "TetrAMMRO", {}, _quadem_setup, None),
+    ("quadems", "SydorEMRO", {}, _quadem_setup, None),
     # Legacy XMAP: per-point spectra and DXP statistics are not recorded.
     ("vortex_xmap", "VortexXMAP", {}, _default_settings, r"_(mca|dxp)\d_"),
     (
@@ -211,6 +209,20 @@ def test_dante_roi_bounds_in_configuration():
     for roi in (0, 1):
         assert f"dev_mcas_mca1_rois_roi{roi}_lo_chan" in config
         assert f"dev_mcas_mca1_rois_roi{roi}_hi_chan" in config
+
+
+@pytest.mark.parametrize("cls", ["TetrAMMRO", "SydorEMRO"])
+def test_quadem_reads_channel_currents(cls):
+    """Each channel's mean and sigma are read; other stats are not."""
+    dev = _make("quadems", cls, {}, _quadem_setup)
+    read = {sig.name for sig in _reached_signals(dev, Kind.normal)}
+    for i in range(1, 5):
+        assert f"dev_current{i}_mean_value" in read
+        assert f"dev_current{i}_sigma_readout" in read
+        assert f"dev_current{i}_mean_value" in dev.hints["fields"]
+    assert not any("max_value" in name for name in read)
+    assert not any(name.startswith("dev_sum_all_") for name in read)
+    assert "dev_current1_compute_statistics" in _config_names(dev)
 
 
 def test_diffractometer_records_wavelength():
