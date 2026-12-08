@@ -429,6 +429,59 @@ def test_cen_1d_emits_single_mv(fresh_module, monkeypatch):
     assert abs(args[1] - 5.0) < 0.05
 
 
+def _cen_target(ppm, calls, monkeypatch, **kwargs):
+    """Run cen() on the current fake run and return the position it moves to."""
+    motor = MagicMock()
+    motor.name = "m1"
+    motor.position = 0.0
+    list(ppm.cen(positioner=motor, confirm=False, **kwargs))
+    return calls[-1][0][1]
+
+
+def test_cen_monitor_normalises_detector(fresh_module, monkeypatch):
+    """A monitor that drifts across the scan drags the raw peak; ÷ fixes it."""
+    ppm, set_run, calls = fresh_module
+    x = np.linspace(0, 10, 401)
+    mon = np.exp(-0.5 * x)  # beam decaying during the scan
+    det = _gauss(x, mu=5.0, sigma=1.0) * mon
+    run = _make_1d_run("m1", x, "det1", det)
+    run.primary.read.return_value = _DictTable(
+        {"m1": x, "det1": det, "mon": mon}
+    )
+    set_run(-1, run)
+
+    raw = _cen_target(ppm, calls, monkeypatch)
+    normalised = _cen_target(ppm, calls, monkeypatch, monitor="mon")
+
+    assert abs(raw - 5.0) > 0.2
+    assert normalised == pytest.approx(5.0, abs=0.05)
+
+
+def test_cen_derivative_finds_knife_edge(fresh_module, monkeypatch):
+    """cen of d(y)/dx of an error-function edge is the edge position."""
+    from scipy.special import erf
+
+    ppm, set_run, calls = fresh_module
+    x = np.linspace(0, 10, 401)
+    set_run(-1, _make_1d_run("m1", x, "det1", 1 + erf((x - 6.0) / 0.5)))
+
+    assert _cen_target(ppm, calls, monkeypatch, derivative=True) == (
+        pytest.approx(6.0, abs=0.05)
+    )
+
+
+def test_peak_statistics_skips_nan_and_flat(fresh_module):
+    """A zero monitor reading (NaN) is dropped; a flat curve has no max."""
+    from id4_common.utils.peak_statistics import peak_statistics
+
+    x = np.linspace(0, 10, 101)
+    y = _gauss(x, mu=5.0, sigma=1.0)
+    y[10] = np.nan
+    assert peak_statistics(x, y)["cen"] == pytest.approx(5.0, abs=0.05)
+    flat = peak_statistics(x, np.ones_like(x))
+    assert flat["max"] is None and flat["cen"] is None
+
+
 # ---------------------------------------------------------------------------
 # Move plans — 2D grid
 # ---------------------------------------------------------------------------

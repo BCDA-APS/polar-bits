@@ -703,10 +703,8 @@ class PeakForm(_Form):
         )
         grid.addWidget(self._detector, 2, 1)
 
-        # POLAR's peak plans have no ``monitor=``; they normalise inside
-        # ``peak_position``.  The row is built or not built rather than built
-        # and disabled, so ``lines()`` cannot pick up a field the plan would
-        # reject.
+        # Built or not built rather than built and disabled, so ``lines()``
+        # cannot pick up a field a plan without ``monitor=`` would reject.
         self._monitor = None
         if config.PEAK_PLANS_TAKE_MONITOR:
             grid.addWidget(QLabel("Monitor"), 3, 0)

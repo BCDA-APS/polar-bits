@@ -55,6 +55,7 @@ from qtpy.QtWidgets import QSizePolicy
 from qtpy.QtWidgets import QVBoxLayout
 from qtpy.QtWidgets import QWidget
 
+from ...utils.peak_statistics import derivative
 from ...utils.peak_statistics import peak_statistics
 from .base import BaseTab
 from .base import value_label
@@ -238,7 +239,7 @@ CURVE_COLOURS = rcParams["axes.prop_cycle"].by_key().get("color") or ["C0"]
 
 #: What each statistic means, for the buttons and the toggle.
 MARKER_TOOLTIPS = {
-    "cen": "Midpoint of the two half-maximum crossings — what BEC prints as cen.",
+    "cen": "Midpoint of the half-maximum crossings of the tallest peak.",
     "com": "Centre of mass: the intensity-weighted mean position.",
     "max": "Position of the largest plotted value.",
     "min": "Position of the smallest plotted value.",
@@ -553,6 +554,9 @@ class ScanPlotTab(BaseTab):
         # being shown.  Not cleared by _reset_state's caller for a flyscan --
         # that path returns before any reset.
         self._scan_id = None
+        # The start document's uid, which the "Go to" buttons hand the peak
+        # plans: scan numbers repeat across stations, uids do not.
+        self._run_uid = None
         # True while a flyscan is running and being ignored.
         self._ignoring = False
         # The dichro_monitor stream, when the run writes one.
@@ -673,6 +677,7 @@ class ScanPlotTab(BaseTab):
         self._start_time = doc.get("time")
         # After _reset_state, which clears it.
         self._scan_id = doc.get("scan_id")
+        self._run_uid = doc.get("uid")
 
         hints = doc.get("hints") or {}
         dimensions = hints.get("dimensions") or []
@@ -862,28 +867,13 @@ class ScanPlotTab(BaseTab):
     def _differentiate(self, values):
         """d(values)/dx against the scanned axis, when the option is on.
 
-        ``numpy.gradient`` because it copes with the uneven point spacing a
-        ``lup`` on a slow axis can produce and returns one value per point, so
-        the derivative stays aligned with ``_x_data`` and every caller here
-        keeps working unchanged.
-
-        A step in x of zero would divide by zero, so those points are dropped
-        to NaN -- ``peak_statistics`` already discards non-finite pairs, and a
-        gap reads better than an infinite spike.
+        The shared helper the peak plans use for ``derivative=True``, so a
+        "Go to" button lands where its marker is.  One value per point, so
+        the derivative stays aligned with ``_x_data``.
         """
         if not self._derivative or self._grid:
             return values
-        x = numpy.asarray(self._x_data, dtype=float)
-        y = numpy.asarray(values, dtype=float)
-        size = min(x.size, y.size)
-        # Two points are the minimum numpy.gradient will accept.
-        if size < 2:
-            return [float("nan")] * len(values)
-        x, y = x[:size], y[:size]
-        with numpy.errstate(divide="ignore", invalid="ignore"):
-            slope = numpy.gradient(y, x)
-        slope[~numpy.isfinite(slope)] = numpy.nan
-        return list(slope) + [float("nan")] * (len(values) - size)
+        return list(derivative(self._x_data, values))
 
     def _label_base(self, field):
         """The curve's name before differentiation, ratio included."""
@@ -1724,11 +1714,16 @@ class ScanPlotTab(BaseTab):
 
         The documents name the axis by its *hinted field* (``huber_euler_h``); the
         command has to name it by a path that is valid Python in the session
-        (``huber_euler.h``).  ``_gui_scan_options()`` supplies the map.
+        (``huber_euler.h``).  ``_gui_scan_options()`` supplies the map, but
+        only one level below each root device, so a deeper axis
+        (``magnet911.tab.x``) falls back to a registry lookup by name -- the
+        same lookup ``cen()`` and friends use.
         """
         if not self._x_field or self._use_elapsed_time:
             return None
-        return self._axis_fields.get(self._x_field)
+        return self._axis_fields.get(
+            self._x_field, f"oregistry.find({self._x_field!r})"
+        )
 
     @staticmethod
     def _stat_position(stats, name):
@@ -1820,7 +1815,7 @@ class ScanPlotTab(BaseTab):
                 button.setToolTip(f"This curve has no {name}.")
             else:
                 button.setToolTip(
-                    f"{MARKER_TOOLTIPS[name]}\nRE(mv({axis}, {_format(position)}))"
+                    f"{MARKER_TOOLTIPS[name]}\n{self._go_to_command(name)}"
                 )
 
     def _draw_markers(self, positions):
@@ -1861,16 +1856,34 @@ class ScanPlotTab(BaseTab):
             # Already gone with an axes.clear(); nothing left to do.
             pass
 
+    def _go_to_command(self, statistic):
+        """The peak-plan call that moves onto *statistic* of the curve shown.
+
+        The plan recomputes the statistic from the catalog with the same
+        ``peak_statistics``, monitor and derivative the plot uses, so it lands
+        on the marker.  The axis and run are named explicitly: left to
+        itself the plan picks the largest-range motor of the *last* run,
+        which need not be what is plotted.
+        """
+        plan = {"max": "maxi", "min": "mini"}.get(statistic, statistic)
+        args = [
+            f"scan_id={self._run_uid or -1!r}",
+            f"positioner={self._peak_axis()}",
+            f"detector={self._peak_field()!r}",
+        ]
+        if self._monitor:
+            args.append(f"monitor={self._monitor!r}")
+        if self._derivative:
+            args.append("derivative=True")
+        # stdin is closed in the GUI kernel, so a prompt would hang the plan.
+        args.append("confirm=False")
+        return f"RE({plan}({', '.join(args)}))"
+
     def _go_to(self, statistic):
         """Move the scanned axis onto *statistic* of the displayed curve."""
-        axis = self._peak_axis()
-        value = self._stat_position(self._peak_stats, statistic)
-        if axis is None or value is None:
+        if self._peak_axis() is None or self._peak_field() is None:
             return
-        # An explicit literal rather than RE(cen()): it is exactly the number
-        # on the button, it needs no catalog round-trip, and it reads back in
-        # the session history as an ordinary move.
-        self.run_in_console(f"RE(mv({axis}, {_format(value)}))")
+        self.run_in_console(self._go_to_command(statistic))
 
     # -- kernel exchange ----------------------------------------------------
 
