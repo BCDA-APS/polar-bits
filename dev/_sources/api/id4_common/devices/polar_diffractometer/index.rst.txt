@@ -169,7 +169,7 @@ Module Contents
 
 
 
-.. py:class:: DiffractometerCoreMixin
+.. py:class:: DiffractometerCoreMixin(*args, **kwargs)
 
    Bases: :py:obj:`id4_common.devices.pseudo_targets._TargetsFollowMotorsMixin`, :py:obj:`ophyd.Device`
 
@@ -211,7 +211,7 @@ Module Contents
 
 
 
-.. py:class:: DiffractometerMixin
+.. py:class:: DiffractometerMixin(*args, **kwargs)
 
    Bases: :py:obj:`DiffractometerCoreMixin`
 
