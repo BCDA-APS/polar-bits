@@ -9,18 +9,16 @@ id4_common.utils.peak_statistics
 
    One implementation, used by two callers that must not disagree:
 
-   * :mod:`id4_common.plans.center_maximum` -- the ``cen``/``maxi``/``mini``/``com``
-     plans that actually move a positioner, running in the Bluesky session.
-   * :mod:`id4_common.gui.tabs.scanplot` -- the peak readout, the dotted marker lines
-     and the four "Go to" buttons, running in the *GUI* process.
+   * :mod:`id4_common.plans.peak_position` -- the ``cen``/``com``/``maxi``/
+     ``mini`` plans that actually move a positioner, in the Bluesky session.
+   * :mod:`id4_common.gui.tabs.scanplot` -- the peak readout, the dotted marker
+     lines and the four "Go to" buttons, in the *GUI* process.  The buttons run
+     the plans, so the number on screen is the number the plan moves to.
 
-   The definitions are copied from :class:`bluesky.callbacks.fitting.PeakStats`
-   (with its default ``edge_count=None``, i.e. no background subtraction), so the
-   numbers reported here match the ``cen``/``com``/``max`` table that
-   ``BestEffortCallback`` prints in the console after every scan.
-
-   The module is deliberately dependency-light -- only :mod:`numpy` -- so the GUI
-   process can import it without pulling in ophyd, bluesky or EPICS.
+   ``com``/``max``/``min``/``fwhm`` come from ``apstools.utils.xy_statistics``;
+   ``cen`` is the midpoint of the half-maximum crossings of the tallest peak
+   (``scipy.signal.peak_widths``).  The module imports nothing from the session
+   (no catalog, no devices), so the GUI process can use it directly.
 
 
 
@@ -39,22 +37,24 @@ Module Contents
 
    Compute peak statistics for one curve.
 
-   :param x: The curve, in acquisition order.  ``x`` is *not* sorted, so that the
-             result matches ``PeakStats``, which also works in event order.
-             Non-finite pairs are dropped.
+   :param x: The curve, in acquisition order.  Non-finite pairs are dropped.
    :type x: sequence of float
-   :param y: The curve, in acquisition order.  ``x`` is *not* sorted, so that the
-             result matches ``PeakStats``, which also works in event order.
-             Non-finite pairs are dropped.
+   :param y: The curve, in acquisition order.  Non-finite pairs are dropped.
    :type y: sequence of float
 
-   :returns: Keys ``"cen"``, ``"com"``, ``"max"``, ``"min"``, ``"fwhm"``,
-             ``"crossings"`` and ``"npoints"``.  ``cen``, ``com`` and ``fwhm`` are
-             floats; ``max`` and ``min`` are ``(x, y)`` tuples, as in
-             ``PeakStats``.  A statistic that is not defined for this curve is
-             ``None`` rather than an error -- a monotonic ramp has no half-maximum
-             crossing, so it has no ``cen`` and no ``fwhm``, but it still has a
-             ``max``.
+   :returns: Keys ``"cen"``, ``"com"``, ``"max"``, ``"min"`` and ``"fwhm"``.
+             ``cen``, ``com`` and ``fwhm`` are floats; ``max`` and ``min`` are
+             ``(x, y)`` tuples.  A statistic that is not defined for this curve
+             (a flat line has no ``max``) is ``None`` rather than an error.
    :rtype: dict
+
+
+.. py:function:: derivative(x, y)
+
+   Return ``dy/dx``, one value per point.
+
+   ``numpy.gradient`` copes with the uneven point spacing a ``lup`` on a
+   slow axis can produce.  A step in x of zero would divide by zero, so
+   those points become ``NaN``, which :func:`peak_statistics` drops.
 
 

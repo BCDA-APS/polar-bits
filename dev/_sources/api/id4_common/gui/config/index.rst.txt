@@ -209,6 +209,6 @@ Module Contents
 .. py:data:: PEAK_PLAN_KWARGS
 
 .. py:data:: PEAK_PLANS_TAKE_MONITOR
-   :value: False
+   :value: True
 
 

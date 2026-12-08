@@ -601,17 +601,16 @@
 <p>Peak statistics for a single 1D curve.</p>
 <p>One implementation, used by two callers that must not disagree:</p>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../plans/center_maximum/index.html#module-id4_common.plans.center_maximum" title="id4_common.plans.center_maximum"><code class="xref py py-mod docutils literal notranslate"><span class="pre">id4_common.plans.center_maximum</span></code></a> – the <code class="docutils literal notranslate"><span class="pre">cen</span></code>/<code class="docutils literal notranslate"><span class="pre">maxi</span></code>/<code class="docutils literal notranslate"><span class="pre">mini</span></code>/<code class="docutils literal notranslate"><span class="pre">com</span></code>
-plans that actually move a positioner, running in the Bluesky session.</p></li>
-<li><p><a class="reference internal" href="../../gui/tabs/scanplot/index.html#module-id4_common.gui.tabs.scanplot" title="id4_common.gui.tabs.scanplot"><code class="xref py py-mod docutils literal notranslate"><span class="pre">id4_common.gui.tabs.scanplot</span></code></a> – the peak readout, the dotted marker lines
-and the four “Go to” buttons, running in the <em>GUI</em> process.</p></li>
+<li><p><a class="reference internal" href="../../plans/peak_position/index.html#module-id4_common.plans.peak_position" title="id4_common.plans.peak_position"><code class="xref py py-mod docutils literal notranslate"><span class="pre">id4_common.plans.peak_position</span></code></a> – the <code class="docutils literal notranslate"><span class="pre">cen</span></code>/<code class="docutils literal notranslate"><span class="pre">com</span></code>/<code class="docutils literal notranslate"><span class="pre">maxi</span></code>/
+<code class="docutils literal notranslate"><span class="pre">mini</span></code> plans that actually move a positioner, in the Bluesky session.</p></li>
+<li><p><a class="reference internal" href="../../gui/tabs/scanplot/index.html#module-id4_common.gui.tabs.scanplot" title="id4_common.gui.tabs.scanplot"><code class="xref py py-mod docutils literal notranslate"><span class="pre">id4_common.gui.tabs.scanplot</span></code></a> – the peak readout, the dotted marker
+lines and the four “Go to” buttons, in the <em>GUI</em> process.  The buttons run
+the plans, so the number on screen is the number the plan moves to.</p></li>
 </ul>
-<p>The definitions are copied from <code class="xref py py-class docutils literal notranslate"><span class="pre">bluesky.callbacks.fitting.PeakStats</span></code>
-(with its default <code class="docutils literal notranslate"><span class="pre">edge_count=None</span></code>, i.e. no background subtraction), so the
-numbers reported here match the <code class="docutils literal notranslate"><span class="pre">cen</span></code>/<code class="docutils literal notranslate"><span class="pre">com</span></code>/<code class="docutils literal notranslate"><span class="pre">max</span></code> table that
-<code class="docutils literal notranslate"><span class="pre">BestEffortCallback</span></code> prints in the console after every scan.</p>
-<p>The module is deliberately dependency-light – only <a class="reference external" href="https://numpy.org/doc/stable/reference/index.html#module-numpy" title="(in NumPy v2.5)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">numpy</span></code></a> – so the GUI
-process can import it without pulling in ophyd, bluesky or EPICS.</p>
+<p><code class="docutils literal notranslate"><span class="pre">com</span></code>/<code class="docutils literal notranslate"><span class="pre">max</span></code>/<code class="docutils literal notranslate"><span class="pre">min</span></code>/<code class="docutils literal notranslate"><span class="pre">fwhm</span></code> come from <code class="docutils literal notranslate"><span class="pre">apstools.utils.xy_statistics</span></code>;
+<code class="docutils literal notranslate"><span class="pre">cen</span></code> is the midpoint of the half-maximum crossings of the tallest peak
+(<code class="docutils literal notranslate"><span class="pre">scipy.signal.peak_widths</span></code>).  The module imports nothing from the session
+(no catalog, no devices), so the GUI process can use it directly.</p>
 <section id="module-contents">
 <h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading">#</a></h2>
 <dl class="py data">
@@ -626,27 +625,29 @@ process can import it without pulling in ophyd, bluesky or EPICS.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>x</strong> (<em>sequence</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – The curve, in acquisition order.  <code class="docutils literal notranslate"><span class="pre">x</span></code> is <em>not</em> sorted, so that the
-result matches <code class="docutils literal notranslate"><span class="pre">PeakStats</span></code>, which also works in event order.
-Non-finite pairs are dropped.</p></li>
-<li><p><strong>y</strong> (<em>sequence</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – The curve, in acquisition order.  <code class="docutils literal notranslate"><span class="pre">x</span></code> is <em>not</em> sorted, so that the
-result matches <code class="docutils literal notranslate"><span class="pre">PeakStats</span></code>, which also works in event order.
-Non-finite pairs are dropped.</p></li>
+<li><p><strong>x</strong> (<em>sequence</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – The curve, in acquisition order.  Non-finite pairs are dropped.</p></li>
+<li><p><strong>y</strong> (<em>sequence</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – The curve, in acquisition order.  Non-finite pairs are dropped.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Keys <code class="docutils literal notranslate"><span class="pre">&quot;cen&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;com&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;max&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;min&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;fwhm&quot;</span></code>,
-<code class="docutils literal notranslate"><span class="pre">&quot;crossings&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;npoints&quot;</span></code>.  <code class="docutils literal notranslate"><span class="pre">cen</span></code>, <code class="docutils literal notranslate"><span class="pre">com</span></code> and <code class="docutils literal notranslate"><span class="pre">fwhm</span></code> are
-floats; <code class="docutils literal notranslate"><span class="pre">max</span></code> and <code class="docutils literal notranslate"><span class="pre">min</span></code> are <code class="docutils literal notranslate"><span class="pre">(x,</span> <span class="pre">y)</span></code> tuples, as in
-<code class="docutils literal notranslate"><span class="pre">PeakStats</span></code>.  A statistic that is not defined for this curve is
-<code class="docutils literal notranslate"><span class="pre">None</span></code> rather than an error – a monotonic ramp has no half-maximum
-crossing, so it has no <code class="docutils literal notranslate"><span class="pre">cen</span></code> and no <code class="docutils literal notranslate"><span class="pre">fwhm</span></code>, but it still has a
-<code class="docutils literal notranslate"><span class="pre">max</span></code>.</p>
+<dd class="field-even"><p>Keys <code class="docutils literal notranslate"><span class="pre">&quot;cen&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;com&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;max&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;min&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;fwhm&quot;</span></code>.
+<code class="docutils literal notranslate"><span class="pre">cen</span></code>, <code class="docutils literal notranslate"><span class="pre">com</span></code> and <code class="docutils literal notranslate"><span class="pre">fwhm</span></code> are floats; <code class="docutils literal notranslate"><span class="pre">max</span></code> and <code class="docutils literal notranslate"><span class="pre">min</span></code> are
+<code class="docutils literal notranslate"><span class="pre">(x,</span> <span class="pre">y)</span></code> tuples.  A statistic that is not defined for this curve
+(a flat line has no <code class="docutils literal notranslate"><span class="pre">max</span></code>) is <code class="docutils literal notranslate"><span class="pre">None</span></code> rather than an error.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a></p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="id4_common.utils.peak_statistics.derivative">
+<span class="sig-prename descclassname"><span class="pre">id4_common.utils.peak_statistics.</span></span><span class="sig-name descname"><span class="pre">derivative</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#id4_common.utils.peak_statistics.derivative" title="Link to this definition">#</a></dt>
+<dd><p>Return <code class="docutils literal notranslate"><span class="pre">dy/dx</span></code>, one value per point.</p>
+<p><code class="docutils literal notranslate"><span class="pre">numpy.gradient</span></code> copes with the uneven point spacing a <code class="docutils literal notranslate"><span class="pre">lup</span></code> on a
+slow axis can produce.  A step in x of zero would divide by zero, so
+those points become <code class="docutils literal notranslate"><span class="pre">NaN</span></code>, which <a class="reference internal" href="#id4_common.utils.peak_statistics.peak_statistics" title="id4_common.utils.peak_statistics.peak_statistics"><code class="xref py py-func docutils literal notranslate"><span class="pre">peak_statistics()</span></code></a> drops.</p>
 </dd></dl>
 
 </section>
@@ -684,6 +685,7 @@ crossing, so it has no <code class="docutils literal notranslate"><span class="p
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-contents">Module Contents</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.utils.peak_statistics.STATISTICS"><code class="docutils literal notranslate"><span class="pre">STATISTICS</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.utils.peak_statistics.peak_statistics"><code class="docutils literal notranslate"><span class="pre">peak_statistics()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.utils.peak_statistics.derivative"><code class="docutils literal notranslate"><span class="pre">derivative()</span></code></a></li>
 </ul>
 </li>
 </ul>
