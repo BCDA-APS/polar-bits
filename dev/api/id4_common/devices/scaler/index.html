@@ -26,8 +26,8 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../../../../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
-<link href="../../../../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+  <link href="../../../../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../../../../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
@@ -35,10 +35,10 @@
     <link rel="stylesheet" type="text/css" href="../../../../_static/custom.css?v=69256293" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="../../../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="../../../../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
-<link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+  <link rel="preload" as="script" href="../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
     <script src="../../../../_static/documentation_options.js?v=f539c95a"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
@@ -660,25 +660,18 @@ deferred-connect logic gets a chance to run.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="id4_common.devices.scaler.PresetMonitorSignal.put">
-<span class="sig-name descname"><span class="pre">put</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timestamp</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">force</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#id4_common.devices.scaler.PresetMonitorSignal.put" title="Link to this definition">#</a></dt>
-<dd><p>Put updates the internal readback value.</p>
-<p>The value is optionally checked first, depending on the value of force.
-In addition, VALUE subscriptions are run.
-Extra kwargs are ignored (for API compatibility with EpicsSignal kwargs
-pass through).
-:param value: Value to set
-:type value: any
-:param timestamp: The timestamp associated with the value, defaults to time.time()
-:type timestamp: float, optional
-:param metadata: Further associated metadata with the value (such as alarm status,</p>
-<blockquote>
-<div><p>severity, etc.)</p>
-</div></blockquote>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>force</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Check the value prior to setting it, defaults to False</p>
-</dd>
-</dl>
+<span class="sig-name descname"><span class="pre">put</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#id4_common.devices.scaler.PresetMonitorSignal.put" title="Link to this definition">#</a></dt>
+<dd><p>Write the preset to EPICS and update the read-back/subscribers.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="id4_common.devices.scaler.PresetMonitorSignal.set">
+<span class="sig-name descname"><span class="pre">set</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settle_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#id4_common.devices.scaler.PresetMonitorSignal.set" title="Link to this definition">#</a></dt>
+<dd><p>Write the preset through the EPICS PR signal and return its status.</p>
+<p>Why: <code class="docutils literal notranslate"><span class="pre">Signal.set</span></code> polls <code class="docutils literal notranslate"><span class="pre">get()</span></code> for an exact match with no
+timeout, so a missed or rewritten PR read-back hung the plan forever
+and blocked every later <code class="docutils literal notranslate"><span class="pre">set()</span></code> (issue #111). The EPICS signal
+compares within its precision and fails after <code class="docutils literal notranslate"><span class="pre">timeout</span></code> instead.</p>
 </dd></dl>
 
 </dd></dl>
@@ -702,7 +695,10 @@ selection.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="id4_common.devices.scaler.LocalScalerCH.preset_monitor">
 <span class="sig-name descname"><span class="pre">preset_monitor</span></span><a class="headerlink" href="#id4_common.devices.scaler.LocalScalerCH.preset_monitor" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
+<dd><p>Return the ophyd signal used to control scan count time.</p>
+<p>Resolved by walking the dotted path in _preset_monitor_attr. Set
+that class attribute in subclasses instead of overriding this property.</p>
+</dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="id4_common.devices.scaler.LocalScalerCH.freq">
@@ -829,6 +825,7 @@ channels.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.devices.scaler.PresetMonitorSignal"><code class="docutils literal notranslate"><span class="pre">PresetMonitorSignal</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.devices.scaler.PresetMonitorSignal.get"><code class="docutils literal notranslate"><span class="pre">PresetMonitorSignal.get()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.devices.scaler.PresetMonitorSignal.put"><code class="docutils literal notranslate"><span class="pre">PresetMonitorSignal.put()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.devices.scaler.PresetMonitorSignal.set"><code class="docutils literal notranslate"><span class="pre">PresetMonitorSignal.set()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4_common.devices.scaler.LocalScalerCH"><code class="docutils literal notranslate"><span class="pre">LocalScalerCH</span></code></a><ul class="nav section-nav flex-column">
@@ -891,8 +888,8 @@ channels.</p>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
-<script defer src="../../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="../../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">

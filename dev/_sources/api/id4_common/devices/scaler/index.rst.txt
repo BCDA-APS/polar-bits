@@ -42,23 +42,20 @@ Module Contents
 
 
 
-   .. py:method:: put(value, *, timestamp=None, force=False, metadata=None)
+   .. py:method:: put(value, **kwargs)
 
-      Put updates the internal readback value.
+      Write the preset to EPICS and update the read-back/subscribers.
 
-      The value is optionally checked first, depending on the value of force.
-      In addition, VALUE subscriptions are run.
-      Extra kwargs are ignored (for API compatibility with EpicsSignal kwargs
-      pass through).
-      :param value: Value to set
-      :type value: any
-      :param timestamp: The timestamp associated with the value, defaults to time.time()
-      :type timestamp: float, optional
-      :param metadata: Further associated metadata with the value (such as alarm status,
-                       severity, etc.)
-      :type metadata: dict, optional
-      :param force: Check the value prior to setting it, defaults to False
-      :type force: bool, optional
+
+
+   .. py:method:: set(value, *, timeout=10, settle_time=None, **kwargs)
+
+      Write the preset through the EPICS PR signal and return its status.
+
+      Why: ``Signal.set`` polls ``get()`` for an exact match with no
+      timeout, so a missed or rewritten PR read-back hung the plan forever
+      and blocked every later ``set()`` (issue #111). The EPICS signal
+      compares within its precision and fails after ``timeout`` instead.
 
 
 
@@ -80,6 +77,11 @@ Module Contents
 
 
    .. py:attribute:: preset_monitor
+
+      Return the ophyd signal used to control scan count time.
+
+      Resolved by walking the dotted path in _preset_monitor_attr. Set
+      that class attribute in subclasses instead of overriding this property.
 
 
    .. py:attribute:: freq
