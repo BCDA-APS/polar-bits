@@ -11,6 +11,7 @@ from bluesky.plan_stubs import sleep
 from bluesky.plan_stubs import subscribe
 from bluesky.plan_stubs import unsubscribe
 from bluesky.preprocessors import finalize_wrapper
+from bluesky.utils import FailedStatus
 from bluesky.utils import make_decorator
 from ophyd import Kind
 
@@ -147,8 +148,22 @@ def configure_counts_wrapper(plan, detectors, count_time):
             )
             yield from mv(scaler_channel.gate, "N")
         else:
+            # A failed restore must not abort a long macro; the next scan sets
+            # its own count time anyway (issue #111).
             for _mon, _time in original_times.items():
-                yield from mv(_mon, _time)
+                if _time <= 0:
+                    logger.warning(
+                        "Not restoring %s to invalid preset %s.",
+                        _mon.name,
+                        _time,
+                    )
+                    continue
+                try:
+                    yield from mv(_mon, _time)
+                except FailedStatus as exc:
+                    logger.warning(
+                        "Could not restore %s to %s: %s", _mon.name, _time, exc
+                    )
 
     def _inner_plan():
         yield from setup()

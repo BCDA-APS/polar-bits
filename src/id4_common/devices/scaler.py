@@ -2,7 +2,6 @@
 Scalers
 """
 
-import time
 from collections import OrderedDict
 
 from ophyd import Component
@@ -65,69 +64,39 @@ class PresetMonitorSignal(Signal):
             self._readback /= freq  # convert to seconds
         return self._readback
 
-    def put(self, value, *, timestamp=None, force=False, metadata=None):
-        """Put updates the internal readback value.
-
-        The value is optionally checked first, depending on the value of force.
-        In addition, VALUE subscriptions are run.
-        Extra kwargs are ignored (for API compatibility with EpicsSignal kwargs
-        pass through).
-        Parameters
-        ----------
-        value : any
-            Value to set
-        timestamp : float, optional
-            The timestamp associated with the value, defaults to time.time()
-        metadata : dict, optional
-            Further associated metadata with the value (such as alarm status,
-            severity, etc.)
-        force : bool, optional
-            Check the value prior to setting it, defaults to False
-        """
-        self.log.debug(
-            "put(value=%s, timestamp=%s, force=%s, metadata=%s)",
-            value,
-            timestamp,
-            force,
-            metadata,
-        )
-
+    def _to_counts(self, value):
+        """Convert a preset (seconds for chan01, else counts) to PR counts."""
         if float(value) <= 0:
             raise ValueError("preset_value has to be > 0.")
-
         if "chan01" in self.parent._monitor.name:
             freq = 1e7 if not self._freq else self._freq.get()
-            value_put = freq * value  # convert to seconds
-        else:
-            value_put = value
+            value = freq * value  # convert from seconds
+        # Presets are whole counts; rounding keeps the PR read-back comparable.
+        return round(value)
 
-        old_value = self._readback
-        self.parent._monitor.preset.put(value_put)
-        self._readback = value
+    def put(self, value, **kwargs):
+        """Write the preset to EPICS and update the read-back/subscribers."""
+        self.parent._monitor.preset.put(self._to_counts(value))
+        super().put(value, **kwargs)
 
-        if metadata is None:
-            metadata = {}
+    def set(self, value, *, timeout=10, settle_time=None, **kwargs):
+        """Write the preset through the EPICS PR signal and return its status.
 
-        if timestamp is None:
-            timestamp = metadata.get("timestamp", time.time())
-
-        metadata = metadata.copy()
-        metadata["timestamp"] = timestamp
-        self._metadata.update(**metadata)
-
-        md_for_callback = {
-            key: metadata[key] for key in self._metadata_keys if key in metadata
-        }
-
-        if "timestamp" not in self._metadata_keys:
-            md_for_callback["timestamp"] = timestamp
-
-        self._run_subs(
-            sub_type=self.SUB_VALUE,
-            old_value=old_value,
-            value=value,
-            **md_for_callback,
+        Why: ``Signal.set`` polls ``get()`` for an exact match with no
+        timeout, so a missed or rewritten PR read-back hung the plan forever
+        and blocked every later ``set()`` (issue #111). The EPICS signal
+        compares within its precision and fails after ``timeout`` instead.
+        """
+        status = self.parent._monitor.preset.set(
+            self._to_counts(value), timeout=timeout, settle_time=settle_time
         )
+
+        def _update_readback(st):
+            if st.success:
+                super(PresetMonitorSignal, self).put(value)
+
+        status.add_callback(_update_readback)
+        return status
 
 
 class LocalScalerCH(CountersMixin, ScalerCH):
