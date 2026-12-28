@@ -20,9 +20,9 @@ Backward-compat aliases for callers from PR #54: ``peak`` (= ``com``),
 
 Backend choice (no new pip deps):
 
-- ``apstools.utils.xy_statistics`` for 1D ``com`` / ``max`` / ``min`` /
-  ``fwhm`` (already a dep).
-- ``scipy.signal`` for the FWHM-midpoint (``cen``) calculation in 1D.
+- :func:`id4_common.utils.peak_statistics.peak_statistics` for 1D, shared
+  with the GUI's Scan plot tab so its peak row and "Go to" buttons agree
+  with these plans.
 - ``scipy.ndimage`` for ``com`` / ``max`` / ``min`` / ``cen`` in 2D.
 """
 
@@ -37,8 +37,9 @@ from apsbits.core.instrument_init import oregistry
 from apstools.utils import xy_statistics
 from bluesky.plan_stubs import null
 from scipy import ndimage
-from scipy import signal
 
+from ..utils.peak_statistics import derivative as _derivative
+from ..utils.peak_statistics import peak_statistics
 from ..utils.run_engine import cat
 from .move_plans import mv
 
@@ -248,56 +249,19 @@ def _read_table(run):
 # ---------------------------------------------------------------------------
 
 
-def _fwhm_midpoint_1d(x, y):
-    """Return the midpoint of the half-max crossings (the 'cen' of bluesky's
-    PeakStats).  Falls back to ``x_at_max_y`` if no half-max crossing is found.
+def _curve(table, detector, monitor=None, x=None, derivative=False):
+    """Return the detector column, over ``monitor`` and/or differentiated.
+
+    The same transformations, in the same order, as the GUI's Scan plot tab,
+    so its "Go to" buttons can call these plans for the curve on screen.
     """
-    x = np.asarray(x, dtype=float)
-    y = np.asarray(y, dtype=float)
-    if x.size < 2:
-        return float(x[0]) if x.size else None
-
-    peaks_idx, _ = signal.find_peaks(y)
-    if peaks_idx.size == 0:
-        # No real peaks; fall back to the global max.
-        peaks_idx = np.array([int(np.argmax(y))])
-
-    # Use the tallest peak as the reference.
-    main = peaks_idx[int(np.argmax(y[peaks_idx]))]
-    widths = signal.peak_widths(y, [main], rel_height=0.5)
-    # peak_widths returns (widths, width_heights, left_ips, right_ips) where
-    # left_ips/right_ips are interpolated sample positions.
-    left_ip = float(widths[2][0])
-    right_ip = float(widths[3][0])
-    # Convert sample-space crossings to motor units via linear interpolation.
-    left_x = float(np.interp(left_ip, np.arange(x.size), x))
-    right_x = float(np.interp(right_ip, np.arange(x.size), x))
-    return 0.5 * (left_x + right_x)
-
-
-def _compute_1d_stats(x, y):
-    """Return the per-detector stats dict for a 1D (x, y) pair."""
-    stats = xy_statistics(np.asarray(x), np.asarray(y))
-    com_x = stats.get("centroid")
-    x_max = stats.get("x_at_max_y")
-    max_y = stats.get("max_y")
-    x_min = stats.get("x_at_min_y")
-    min_y = stats.get("min_y")
-    fwhm = stats.get("fwhm")
-    cen_x = _fwhm_midpoint_1d(x, y)
-
-    out = {}
-    if com_x is not None:
-        out["com"] = float(com_x)
-    if x_max is not None and max_y is not None:
-        out["max"] = (float(x_max), float(max_y))
-    if x_min is not None and min_y is not None:
-        out["min"] = (float(x_min), float(min_y))
-    if fwhm is not None:
-        out["fwhm"] = float(fwhm)
-    if cen_x is not None:
-        out["cen"] = float(cen_x)
-    return out
+    y = np.asarray(table[detector].values, dtype=float)
+    if monitor:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            y = y / np.asarray(table[monitor].values, dtype=float)
+    if derivative:
+        y = _derivative(x, y)
+    return y
 
 
 # ---------------------------------------------------------------------------
@@ -474,12 +438,13 @@ def peak_pos(scan_id=-1, x=None, y=None):
         x_arr = np.asarray(table[x_field].values)
         for det in det_fields:
             y_arr = np.asarray(table[det].values)
-            stats = _compute_1d_stats(x_arr, y_arr)
+            stats = peak_statistics(x_arr, y_arr)
             for k, v in stats.items():
-                result[k][det] = v
+                if v is not None:
+                    result[k][det] = v
             parts = [f"Scan #{scan_n} ({x_field} vs {det}):"]
             for tag in ("com", "cen", "max", "min", "fwhm"):
-                if tag in stats:
+                if stats.get(tag) is not None:
                     val = stats[tag]
                     if isinstance(val, tuple):
                         parts.append(f"{tag} = {val[0]:.5f}")
@@ -503,7 +468,15 @@ _FEATURE_TO_KEY = {
 }
 
 
-def _move_to_feature(feature, scan_id, positioner, detector, confirm):
+def _move_to_feature(
+    feature,
+    scan_id,
+    positioner,
+    detector,
+    confirm,
+    monitor=None,
+    derivative=False,
+):
     """Internal: move the positioner(s) to ``feature`` of the requested scan."""
     run = cat[scan_id]
     start = run.metadata["start"]
@@ -522,10 +495,11 @@ def _move_to_feature(feature, scan_id, positioner, detector, confirm):
     detector_name = det_fields[0]
 
     if _is_grid_scan(start):
+        if derivative:
+            raise ValueError("derivative=True applies to 1D scans only.")
         motors, shape = _grid_shape(start, table)
         motor_axes = _grid_axes(motors, shape, start, table)
-        flat = np.asarray(table[detector_name].values)
-        img = flat.reshape(shape)
+        img = _curve(table, detector_name, monitor).reshape(shape)
 
         if positioner is None:
             # Default: move all scan motors to the 2-D feature.
@@ -567,7 +541,7 @@ def _move_to_feature(feature, scan_id, positioner, detector, confirm):
             proj = img.sum(
                 axis=tuple(i for i in range(img.ndim) if i != axis_idx)
             )
-            stats = _compute_1d_stats(motor_axes[axis_idx], proj)
+            stats = peak_statistics(motor_axes[axis_idx], proj)
             new_pos = _select_target(feature, stats)
             yield from _do_single_move(p, new_pos, stop, confirm)
             return
@@ -609,15 +583,15 @@ def _move_to_feature(feature, scan_id, positioner, detector, confirm):
     else:
         x_arr = np.asarray(table[positioner.name].values)
 
-    y_arr = np.asarray(table[detector_name].values)
-    stats = _compute_1d_stats(x_arr, y_arr)
+    y_arr = _curve(table, detector_name, monitor, x_arr, derivative)
+    stats = peak_statistics(x_arr, y_arr)
     new_pos = _select_target(feature, stats)
     yield from _do_single_move(positioner, new_pos, stop, confirm)
 
 
 def _select_target(feature, stats):
     """Resolve the scalar target value from a 1D stats dict for ``feature``."""
-    if feature not in stats:
+    if stats.get(feature) is None:
         raise ValueError(
             f"feature {feature!r} not present in stats {sorted(stats)}."
         )
@@ -638,7 +612,14 @@ def _do_single_move(positioner, new_pos, stop, confirm):
     yield from mv(positioner, new_pos)
 
 
-def cen(scan_id=-1, positioner=None, detector=None, confirm=True):
+def cen(
+    scan_id=-1,
+    positioner=None,
+    detector=None,
+    confirm=True,
+    monitor=None,
+    derivative=False,
+):
     """
     Move to the FWHM-midpoint of a previous scan.
 
@@ -657,6 +638,12 @@ def cen(scan_id=-1, positioner=None, detector=None, confirm=True):
     confirm : bool, optional
         If True (default), prompts for multi-motor 1D scans and for
         scans older than 5 minutes.  False skips every prompt.
+    monitor : str, optional
+        Field to divide the detector by before finding the peak, e.g.
+        ``"scaler_I0"``.  None (default) uses the raw detector.
+    derivative : bool, optional
+        If True, find the feature of ``d(detector)/dx`` instead -- e.g.
+        ``cen`` of a knife-edge scan.  1D scans only.  Default False.
 
     See Also
     --------
@@ -665,10 +652,19 @@ def cen(scan_id=-1, positioner=None, detector=None, confirm=True):
     :func:`mini`
     :func:`peak_pos`
     """
-    yield from _move_to_feature("cen", scan_id, positioner, detector, confirm)
+    yield from _move_to_feature(
+        "cen", scan_id, positioner, detector, confirm, monitor, derivative
+    )
 
 
-def com(scan_id=-1, positioner=None, detector=None, confirm=True):
+def com(
+    scan_id=-1,
+    positioner=None,
+    detector=None,
+    confirm=True,
+    monitor=None,
+    derivative=False,
+):
     """
     Move to the centroid (center-of-mass) of a previous scan.
 
@@ -681,10 +677,19 @@ def com(scan_id=-1, positioner=None, detector=None, confirm=True):
     :func:`mini`
     :func:`peak_pos`
     """
-    yield from _move_to_feature("com", scan_id, positioner, detector, confirm)
+    yield from _move_to_feature(
+        "com", scan_id, positioner, detector, confirm, monitor, derivative
+    )
 
 
-def maxi(scan_id=-1, positioner=None, detector=None, confirm=True):
+def maxi(
+    scan_id=-1,
+    positioner=None,
+    detector=None,
+    confirm=True,
+    monitor=None,
+    derivative=False,
+):
     """
     Move to the x-value at peak maximum of a previous scan.
 
@@ -697,10 +702,19 @@ def maxi(scan_id=-1, positioner=None, detector=None, confirm=True):
     :func:`mini`
     :func:`peak_pos`
     """
-    yield from _move_to_feature("max", scan_id, positioner, detector, confirm)
+    yield from _move_to_feature(
+        "max", scan_id, positioner, detector, confirm, monitor, derivative
+    )
 
 
-def mini(scan_id=-1, positioner=None, detector=None, confirm=True):
+def mini(
+    scan_id=-1,
+    positioner=None,
+    detector=None,
+    confirm=True,
+    monitor=None,
+    derivative=False,
+):
     """
     Move to the x-value at peak minimum of a previous scan.
 
@@ -713,7 +727,9 @@ def mini(scan_id=-1, positioner=None, detector=None, confirm=True):
     :func:`maxi`
     :func:`peak_pos`
     """
-    yield from _move_to_feature("min", scan_id, positioner, detector, confirm)
+    yield from _move_to_feature(
+        "min", scan_id, positioner, detector, confirm, monitor, derivative
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -783,7 +799,7 @@ def pmin(scan_id=-1, positioner=None, detector=None, confirm=True):
 #
 # An absorption scan is a well, not a peak: the sample blocks the beam, so the
 # signal sits at the open-beam level at both ends and drops in the middle. The
-# peak helpers above do not transfer. ``_fwhm_midpoint_1d`` in particular finds
+# peak helpers above do not transfer. ``peak_statistics``'s ``cen`` finds
 # its reference with ``signal.find_peaks``, which sees only maxima -- on a well
 # it locks onto whatever ripple happens to be largest out in the open beam. On
 # scan 929 that put ``cen()`` 28 um away from the sample, silently, which is

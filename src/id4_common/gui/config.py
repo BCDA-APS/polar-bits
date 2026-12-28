@@ -312,7 +312,7 @@ PEAK_PLAN_LABELS = {
 #: and positionally.
 #:
 #: POLAR's signature is ``cen(scan_id=-1, positioner=None, detector=None,
-#: confirm=True)``, so the **first positional is the catalog index**: an axis
+#: confirm=True, monitor=None, derivative=False)``, so the **first positional is the catalog index**: an axis
 #: passed there would be read as a scan number rather than as the motor to
 #: move -- either a ``TypeError`` deep inside the catalog or, for a bare
 #: integer, a lookup of the wrong scan.  Named, it cannot be mistaken.
@@ -327,9 +327,8 @@ PEAK_AXIS_KEYWORD = "positioner"
 #: one-line fix that needs no change in ``id4_common``.
 PEAK_PLAN_KWARGS = {"confirm": "False"}
 
-#: Peak plans take ``monitor=``.  POLAR's do not -- theirs normalise inside
-#: ``peak_position`` -- so the Macro tab hides that field.
-PEAK_PLANS_TAKE_MONITOR = False
+#: Peak plans take ``monitor=``, so the Macro tab shows that field.
+PEAK_PLANS_TAKE_MONITOR = True
 
 
 # --- detectors -------------------------------------------------------------

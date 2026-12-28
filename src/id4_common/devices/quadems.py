@@ -17,17 +17,28 @@ from .ad_mixins import StatsPlugin
 
 
 class StatsPluginQuadEM(StatsPlugin):
-    """StatsPlugin variant for QuadEM that uses ``config`` kind by default.
+    """StatsPlugin variant for one QuadEM current channel.
+
+    Only the mean and sigma are read; the other stats (min/max, centroid,
+    ...) describe the time series inside one averaging window and are
+    omitted. The plugin settings stay in the configuration, so the
+    owning Component must include the ``config`` bit (``normal | config``).
 
     Auto-kind subscriptions from ``StatsPlugin.start_auto_kind`` are not
-    installed here — QuadEM users want the stats plugin to stay at
-    ``config`` regardless of which compute_* signals are enabled.
+    installed here, so these kinds do not follow the compute_* settings.
     """
 
-    def __init__(self, *args, **kwargs):
-        """Initialize and force the plugin to ``config`` kind."""
-        super().__init__(*args, **kwargs)
-        self.kind = "config"
+    _default_read_attrs = ("mean_value", "sigma_readout")
+
+
+class StatsPluginQuadEMConfig(StatsPluginQuadEM):
+    """QuadEM stats plugin that only records its configuration.
+
+    Used for ``sum_all``, whose mean and sigma are already read by the
+    top-level ``sumall_mean``/``sumall_sigma`` signals.
+    """
+
+    _default_read_attrs = ()
 
 
 class QuadEMPOLAR(QuadEM):
@@ -37,16 +48,25 @@ class QuadEMPOLAR(QuadEM):
     """
 
     image = Component(ImagePlugin, "image1:")
-    current1 = Component(StatsPluginQuadEM, "Current1:")
-    current2 = Component(StatsPluginQuadEM, "Current2:")
-    current3 = Component(StatsPluginQuadEM, "Current3:")
-    current4 = Component(StatsPluginQuadEM, "Current4:")
+    # normal | config: read mean/sigma and record the plugin settings.
+    current1 = Component(
+        StatsPluginQuadEM, "Current1:", kind=Kind.normal | Kind.config
+    )
+    current2 = Component(
+        StatsPluginQuadEM, "Current2:", kind=Kind.normal | Kind.config
+    )
+    current3 = Component(
+        StatsPluginQuadEM, "Current3:", kind=Kind.normal | Kind.config
+    )
+    current4 = Component(
+        StatsPluginQuadEM, "Current4:", kind=Kind.normal | Kind.config
+    )
 
-    sum_all = Component(StatsPluginQuadEM, "SumAll:")
+    sum_all = Component(StatsPluginQuadEMConfig, "SumAll:", kind="config")
 
     # The way the QuadEM support computes things is a bit complicated, so
-    # will expose main screen here eventhough it will be a duplicate of the
-    # stats, and will leave the stats as config.
+    # will expose main screen here eventhough sumall_* duplicates the
+    # sum_all stats, which are only recorded as config.
 
     sumall_mean = Component(EpicsSignalRO, "SumAll:MeanValue_RBV")
     sumall_fast = Component(EpicsSignalRO, "SumAllAve")
